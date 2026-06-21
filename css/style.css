@@ -1,0 +1,123 @@
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0a0a12;
+  font-family: monospace;
+  color: #c8c8d0;
+}
+
+#game-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+#ui-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#ui-overlay > * {
+  pointer-events: auto;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#return-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 10, 18, 0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+#return-screen .timeline {
+  max-width: 400px;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin-bottom: 24px;
+  font-family: monospace;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#return-screen .timeline-entry {
+  padding: 4px 0;
+  border-left: 2px solid #4a4a5a;
+  padding-left: 12px;
+  margin-bottom: 8px;
+}
+
+#return-screen .timeline-time {
+  color: #8888aa;
+  font-size: 12px;
+}
+
+.btn-pixel {
+  font-family: monospace;
+  font-size: 14px;
+  padding: 8px 24px;
+  background: #2a2a3a;
+  color: #c8c8d0;
+  border: 2px solid #5a5a7a;
+  cursor: pointer;
+  image-rendering: pixelated;
+}
+
+.btn-pixel:hover {
+  background: #3a3a4a;
+  border-color: #7a7a9a;
+}
+
+.btn-pixel:active {
+  background: #1a1a2a;
+}
+
+.overlay-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 10, 18, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  font-family: monospace;
+}
+
+.overlay-panel h2 {
+  font-size: 18px;
+  margin-bottom: 16px;
+  color: #e8e8f0;
+}
