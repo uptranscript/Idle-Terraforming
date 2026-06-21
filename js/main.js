@@ -4,6 +4,8 @@ import { initPlaceholderSprites } from './rendering/sprites.js';
 import { saveGame, loadGame, applySaveToState, showSaveError } from './persistence/save.js';
 import { checkCrossings, applyTippingPointEffects } from './simulation/tipping-points.js';
 import { registerPostStepHook } from './simulation/engine.js';
+import { handleOfflineReturn } from './systems/offline.js';
+import { checkPrestigeTrigger, showPrestigeScreen } from './systems/prestige.js';
 
 const gameState = {
   epoch: 1,
@@ -90,6 +92,23 @@ function tippingPointHook(state, _dt, prevValues) {
   const crossings = checkCrossings(prevValues, state);
   if (crossings.length > 0) {
     applyTippingPointEffects(state, crossings);
+
+    const trigger = checkPrestigeTrigger(state);
+    if (trigger.triggered) {
+      running = false;
+      saveGame(state);
+      showPrestigeScreen(document.getElementById('game-container'), state, (newState) => {
+        const ui = document.querySelector('#param-panel');
+        if (ui) ui.remove();
+        import('./rendering/ui.js').then(uiMod => {
+          uiMod.initUI(newState);
+        });
+        saveGame(newState);
+        running = true;
+        lastTimestamp = 0;
+        requestAnimationFrame(gameLoop);
+      });
+    }
   }
 }
 
@@ -105,6 +124,7 @@ async function init() {
 
   registerSystems({
     stepSimulation: engine.stepSimulation,
+    handleOffline: handleOfflineReturn,
   });
 
   const result = loadGame();
