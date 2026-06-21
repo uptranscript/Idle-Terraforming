@@ -1,6 +1,7 @@
 import { PARAMETERS } from '../config.js';
 import { clampParameter, getActiveParameters } from './parameters.js';
 import { applyThermalInertia, applyGasEscape, applyCoreEnergyRegen } from './coupling.js';
+import { degradeHealth } from '../systems/simplification.js';
 
 const postStepHooks = [];
 
@@ -22,6 +23,8 @@ export function stepSimulation(state, dt) {
   for (const key of active) {
     state.parameters[key] = clampParameter(key, state.parameters[key]);
   }
+
+  degradeHealth(state, dt);
 
   for (const hook of postStepHooks) {
     hook(state, dt, prevValues);

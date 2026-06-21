@@ -14,6 +14,7 @@ export function saveGame(state) {
     totalParameterChanges: state.totalParameterChanges || 0,
     varianceBuffer: state.varianceBuffer || {},
     tippingPointsCrossed: state.tippingPointsCrossed || [],
+    stabilizationOrder: state.stabilizationOrder || [],
   };
 
   try {
@@ -77,6 +78,7 @@ export function applySaveToState(state, saveData) {
   state.totalParameterChanges = saveData.totalParameterChanges || 0;
   state.varianceBuffer = saveData.varianceBuffer || {};
   state.tippingPointsCrossed = saveData.tippingPointsCrossed || [];
+  state.stabilizationOrder = saveData.stabilizationOrder || [];
 }
 
 export function deleteSave() {
