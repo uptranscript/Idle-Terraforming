@@ -898,6 +898,15 @@ let healthMeters = {};
 let inspectTooltip = null;
 let initialized = false;
 let currentState = null;
+let clickState = null;
+
+const CLICK_REWARDS = {
+  core:       { param: 'coreEnergy', amount: 3, label: '+3 CE', color: '#ffcc44' },
+  mantle:     { param: 'coreEnergy', amount: 1, label: '+1 CE', color: '#ff8844' },
+  crust:      { param: 'co2',        amount: 2, label: '+2 CO₂', color: '#ffaa44' },
+  atmosphere: { param: 'n2',         amount: 1, label: '+1 N₂', color: '#88aaff' },
+  space:      { param: 'magneticField', amount: 0.5, label: '+0.5% Field', color: '#4488ff' },
+};
 
 const COUPLING_ARROWS = [
   { from: 'co2', to: 'surfaceTemp', label: 'Greenhouse', color: '#ff8844' },
@@ -1199,6 +1208,9 @@ function setupCanvasInteraction() {
     const { x, y } = screenToCanvas(e.clientX, e.clientY);
     const layerId = hitTestLayer(x, y);
     setSelectedLayer(layerId);
+    if (layerId && clickState) {
+      handleLayerClick(layerId, e.clientX, e.clientY);
+    }
   });
 
   canvas.addEventListener('mousemove', (e) => {
@@ -1230,6 +1242,38 @@ function showArrowTooltip(arrow, screenX, screenY) {
   inspectTooltip.style.left = `${screenX + 12}px`;
   inspectTooltip.style.top = `${screenY - 20}px`;
   inspectTooltip.classList.remove('hidden');
+}
+
+function handleLayerClick(layerId, screenX, screenY) {
+  const reward = CLICK_REWARDS[layerId];
+  if (!reward || !clickState) return;
+  clickState.parameters[reward.param] = clampParameter(
+    reward.param,
+    (clickState.parameters[reward.param] || 0) + reward.amount
+  );
+  showFloatingTextAt(reward.label, reward.color, screenX, screenY);
+}
+
+function showFloatingTextAt(text, color, screenX, screenY) {
+  if (!overlay) return;
+  const rect = overlay.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.textContent = text;
+  el.style.cssText = `
+    position: absolute;
+    left: ${screenX - rect.left}px;
+    top: ${screenY - rect.top - 20}px;
+    color: ${color};
+    font-family: monospace;
+    font-size: 14px;
+    font-weight: bold;
+    pointer-events: none;
+    text-shadow: 0 0 4px rgba(0,0,0,0.8);
+    animation: floatUp 0.8s ease-out forwards;
+    z-index: 60;
+  `;
+  overlay.appendChild(el);
+  setTimeout(() => el.remove(), 800);
 }
 
 function triggerVolcanism(state) {
@@ -1269,6 +1313,7 @@ function showFloatingText(text, color) {
 function renderUI(state) {
   if (!initialized) return;
   currentState = state;
+  clickState = state;
 
   const active = getActiveParameters(state.epoch);
   for (const key of active) {
