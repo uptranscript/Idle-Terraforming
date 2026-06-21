@@ -15,6 +15,7 @@ const files = [
   'js/systems/branching.js',
   'js/systems/prestige.js',
   'js/systems/simplification.js',
+  'js/systems/tutorial.js',
   'js/main.js',
 ];
 

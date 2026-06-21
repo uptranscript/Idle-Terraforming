@@ -23,7 +23,7 @@ export function setSelectedLayer(id) {
 }
 
 function computeLayerBounds(state) {
-  const viewWidth = Math.floor(CANVAS.width * 0.55);
+  const viewWidth = CANVAS.width;
   const viewHeight = CANVAS.height;
   const startX = 0;
 

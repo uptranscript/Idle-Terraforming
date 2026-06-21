@@ -9,6 +9,7 @@ import { renderCrossSection } from './rendering/cross-section.js';
 import { initUI, renderUI } from './rendering/ui.js';
 import { handleOfflineReturn } from './systems/offline.js';
 import { checkPrestigeTrigger, showPrestigeScreen } from './systems/prestige.js';
+import { shouldShowTutorial, showTutorial } from './systems/tutorial.js';
 
 const gameState = {
   epoch: 1,
@@ -102,9 +103,21 @@ function init() {
     saveGame(gameState);
   }, TIMING.autoSaveIntervalMs);
 
-  running = true;
-  lastTimestamp = 0;
-  requestAnimationFrame(gameLoop);
+  const isNewGame = !result || !result.save;
+  if (isNewGame && shouldShowTutorial()) {
+    clearCanvas();
+    renderCrossSection(gameState);
+    renderUI(gameState);
+    showTutorial(document.getElementById('game-container'), () => {
+      running = true;
+      lastTimestamp = 0;
+      requestAnimationFrame(gameLoop);
+    });
+  } else {
+    running = true;
+    lastTimestamp = 0;
+    requestAnimationFrame(gameLoop);
+  }
 }
 
 init();

@@ -19,26 +19,11 @@ export function initCanvas() {
 }
 
 function resize() {
-  const container = document.getElementById('game-container');
-  const containerW = container.clientWidth;
-  const containerH = container.clientHeight;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
 
-  const aspect = CANVAS.width / CANVAS.height;
-  let displayW, displayH;
-
-  if (containerW / containerH > aspect) {
-    displayH = containerH;
-    displayW = displayH * aspect;
-  } else {
-    displayW = containerW;
-    displayH = displayW / aspect;
-  }
-
-  canvas.style.width = `${Math.floor(displayW)}px`;
-  canvas.style.height = `${Math.floor(displayH)}px`;
-
-  scaleX = CANVAS.width / displayW;
-  scaleY = CANVAS.height / displayH;
+  scaleX = CANVAS.width / w;
+  scaleY = CANVAS.height / h;
 }
 
 export function getCtx() {
