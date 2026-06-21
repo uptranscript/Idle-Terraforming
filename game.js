@@ -1004,6 +1004,10 @@ function buildActionPanel(state) {
   actionButtons.volcano = volcanoBtn;
   panel.appendChild(volcanoBtn);
 
+  const prestigeSlot = document.createElement('div');
+  prestigeSlot.id = 'prestige-slot';
+  panel.appendChild(prestigeSlot);
+
   overlay.appendChild(panel);
 }
 
@@ -1240,6 +1244,20 @@ function renderUI(state) {
   }
 
   updateSubsystemPanel(state);
+  updatePrestigeButton(state);
+}
+
+function updatePrestigeButton(state) {
+  const slot = document.getElementById('prestige-slot');
+  if (!slot) return;
+
+  const trigger = checkPrestigeTrigger(state);
+  if (trigger.available && !slot.hasChildNodes()) {
+    const btn = showManualPrestigeButton(document.getElementById('game-container'), state);
+    if (btn) slot.appendChild(btn);
+  } else if (!trigger.available && slot.hasChildNodes()) {
+    slot.innerHTML = '';
+  }
 }
 
 function updateSubsystemPanel(state) {
@@ -1452,13 +1470,154 @@ function handleOfflineReturn(state, accumulatedSeconds) {
   );
 }
 
+// --- js/systems/branching.js ---
+const PLANET_TYPES = [
+  {
+    id: 'scorched_world',
+    name: 'Scorched World',
+    description: 'A planet ravaged by runaway greenhouse',
+    match: (fp) => fp.trigger === 'runaway_greenhouse',
+    bonus: { co2Resistance: 0.5 },
+  },
+  {
+    id: 'frozen_world',
+    name: 'Frozen World',
+    description: 'An ice-locked planet preserved in eternal cold',
+    match: (fp) => fp.trigger === 'runaway_glaciation',
+    bonus: { thermalStability: 0.5 },
+  },
+  {
+    id: 'oxidized_world',
+    name: 'Oxidized World',
+    description: 'A planet transformed by the Great Oxidation',
+    match: (fp) => fp.trigger === 'great_oxidation',
+    bonus: { o2Efficiency: 1.5 },
+  },
+  {
+    id: 'geologists_paradise',
+    name: "Geologist's Paradise",
+    description: 'Heavy geological activity shaped this world',
+    match: (fp) => fp.stabilizationOrder[0] === 'geologicalActivity',
+    bonus: { ceRegen: 1.2 },
+  },
+  {
+    id: 'water_world',
+    name: 'Water World',
+    description: 'Oceans dominate this planet',
+    match: (fp) => fp.stabilizationOrder[0] === 'waterCycle',
+    bonus: { h2oRetention: 1.5 },
+  },
+  {
+    id: 'chemists_dream',
+    name: "Chemist's Dream",
+    description: 'A complex atmosphere defines this world',
+    match: (fp) => fp.stabilizationOrder[0] === 'atmosphericChemistry',
+    bonus: { gasRetention: 1.3 },
+  },
+  {
+    id: 'garden_world',
+    name: 'Garden World',
+    description: 'Life flourishes in perfect balance',
+    match: (fp) => fp.stabilizationOrder[0] === 'ecosystem',
+    bonus: { biomassGrowth: 1.5 },
+  },
+  {
+    id: 'balanced_world',
+    name: 'Balanced World',
+    description: 'An even-keeled planet of moderation',
+    match: (fp) => fp.stabilizationOrder.length >= 2,
+    bonus: { allStability: 1.1 },
+  },
+  {
+    id: 'achievers_world',
+    name: "Achiever's World",
+    description: 'A planet that reached habitability through careful stewardship',
+    match: (fp) => fp.trigger === 'achievement',
+    bonus: { allRegen: 1.2 },
+  },
+  {
+    id: 'patient_world',
+    name: 'Patient World',
+    description: 'A planet shaped by deliberate, unhurried geological will',
+    match: (fp) => fp.trigger === 'manual',
+    bonus: { memoryMultiplier: 1.5 },
+  },
+  {
+    id: 'primordial_world',
+    name: 'Primordial World',
+    description: 'A raw, unformed world with untapped potential',
+    match: () => true,
+    bonus: {},
+  },
+];
+
+function computeFingerprint(state) {
+  const trigger = state._prestigeTriggerReason || 'unknown';
+  const stabilizationOrder = state.stabilizationOrder || [];
+  const tippingsCrossed = state.tippingPointsCrossed || [];
+
+  const paramSnapshot = {};
+  for (const [key, value] of Object.entries(state.parameters)) {
+    paramSnapshot[key] = Math.floor(value);
+  }
+
+  return {
+    trigger,
+    stabilizationOrder: [...stabilizationOrder],
+    tippingsCrossed: [...tippingsCrossed],
+    paramSnapshot,
+    epoch: state.epoch,
+  };
+}
+
+function determinePlanetType(fingerprint) {
+  for (const type of PLANET_TYPES) {
+    if (type.match(fingerprint)) {
+      return type;
+    }
+  }
+  return PLANET_TYPES[PLANET_TYPES.length - 1];
+}
+
+function getPlanetTypeById(id) {
+  return PLANET_TYPES.find(t => t.id === id);
+}
+
+function getAllPlanetTypes() {
+  return PLANET_TYPES;
+}
+
+function convertState(state, planetType) {
+  const conversions = {};
+
+  const co2 = state.parameters.co2 || 0;
+  const n2 = state.parameters.n2 || 0;
+  conversions.minerals = Math.floor((co2 + n2) * 0.1);
+
+  if (state.parameters.microbialBiomass !== undefined) {
+    conversions.fuel = Math.floor(state.parameters.microbialBiomass * 0.2);
+  }
+
+  const stabilizedCount = Object.keys(state.stabilized || {}).length;
+  conversions.geologicalLayers = stabilizedCount;
+
+  return conversions;
+}
+
 // --- js/systems/prestige.js ---
+const HABITABILITY_THRESHOLDS = {
+  surfaceTemp: { min: 260, max: 320 },
+  co2: { min: 200, max: 600 },
+  n2: { min: 2000, max: 5000 },
+  magneticField: { min: 40, max: 100 },
+};
+
 function checkPrestigeTrigger(state) {
   if (state._runawayGreenhouse || state._runawayGlaciation) {
     return {
       triggered: true,
+      type: 'catastrophic',
       reason: state._runawayGreenhouse ? 'Runaway Greenhouse' : 'Runaway Glaciation',
-      catastrophic: true,
     };
   }
 
@@ -1467,12 +1626,52 @@ function checkPrestigeTrigger(state) {
   if (hasGreatOxidation) {
     return {
       triggered: true,
+      type: 'catastrophic',
       reason: 'Great Oxidation Event',
-      catastrophic: true,
     };
   }
 
-  return { triggered: false };
+  if (state._destabilizationEvent) {
+    return {
+      triggered: true,
+      type: 'catastrophic',
+      reason: `${state._destabilizationEvent.subsystem} Collapse`,
+    };
+  }
+
+  if (checkAchievementPrestige(state)) {
+    return {
+      triggered: false,
+      available: true,
+      type: 'achievement',
+      reason: 'Habitability Achieved',
+    };
+  }
+
+  if (checkManualPrestige(state)) {
+    return {
+      triggered: false,
+      available: true,
+      type: 'manual',
+      reason: 'Manual Prestige Available',
+    };
+  }
+
+  return { triggered: false, available: false };
+}
+
+function checkAchievementPrestige(state) {
+  for (const [param, range] of Object.entries(HABITABILITY_THRESHOLDS)) {
+    const value = state.parameters[param];
+    if (value === undefined) return false;
+    if (value < range.min || value > range.max) return false;
+  }
+  return true;
+}
+
+function checkManualPrestige(state) {
+  const elapsed = Date.now() - (state.epochStartTime || 0);
+  return elapsed >= PRESTIGE.minEpochDurationMs;
 }
 
 function calculateGeologicalMemory(state) {
@@ -1480,70 +1679,155 @@ function calculateGeologicalMemory(state) {
   return Math.floor(totalChanges * PRESTIGE.geologicalMemoryMultiplier);
 }
 
-function applyPrestige(state) {
+function applyPrestige(state, triggerType) {
   const memory = calculateGeologicalMemory(state);
   const previousMemory = state.geologicalMemory || 0;
   const newMemory = previousMemory + memory;
+
+  state._prestigeTriggerReason = triggerType || checkPrestigeTrigger(state).reason;
+  const fingerprint = computeFingerprint(state);
+  const planetType = determinePlanetType(fingerprint);
+  const conversions = convertState(state, planetType);
 
   state.prestigeHistory = state.prestigeHistory || [];
   state.prestigeHistory.push({
     epoch: state.epoch,
     memory: memory,
-    reason: checkPrestigeTrigger(state).reason,
+    reason: state._prestigeTriggerReason,
+    planetType: planetType.id,
+    fingerprint,
+    conversions,
     timestamp: Date.now(),
   });
 
   const savedHistory = [...state.prestigeHistory];
   const savedMemory = newMemory;
+  const savedPlanetType = planetType;
 
   initializeParameters(state);
 
   state.geologicalMemory = savedMemory;
   state.prestigeHistory = savedHistory;
+  state.lastPlanetType = savedPlanetType.id;
   state.epochStartTime = Date.now();
   state.totalParameterChanges = 0;
   state.tippingPointsCrossed = [];
   state.varianceBuffer = {};
+  state.stabilized = {};
+  state.stabilizationOrder = [];
   state._runawayGreenhouse = false;
   state._runawayGlaciation = false;
+  state._destabilizationEvent = null;
+  state._prestigeTriggerReason = null;
 
   const ceBonus = savedMemory * PRESTIGE.ceRegenBonusPerMemory;
   state.parameters.coreEnergy = PARAMETERS.coreEnergy.initial + ceBonus;
+
+  if (conversions.minerals) {
+    state.parameters.co2 += conversions.minerals * 0.5;
+  }
+
+  return { planetType: savedPlanetType, conversions, memory, totalMemory: savedMemory };
 }
 
 function showPrestigeScreen(container, state, onContinue) {
   const trigger = checkPrestigeTrigger(state);
   const memory = calculateGeologicalMemory(state);
 
+  state._prestigeTriggerReason = trigger.reason;
+  const fingerprint = computeFingerprint(state);
+  const planetType = determinePlanetType(fingerprint);
+  const conversions = convertState(state, planetType);
+
+  const isCatastrophic = trigger.type === 'catastrophic';
+  const totalMemory = (state.geologicalMemory || 0) + memory;
+  const ceBonus = totalMemory * PRESTIGE.ceRegenBonusPerMemory;
+
+  const conversionLines = [];
+  if (conversions.minerals > 0) conversionLines.push(`Minerals: +${conversions.minerals}`);
+  if (conversions.fuel > 0) conversionLines.push(`Fuel: +${conversions.fuel}`);
+  if (conversions.geologicalLayers > 0) conversionLines.push(`Geological Layers: +${conversions.geologicalLayers}`);
+  const conversionHtml = conversionLines.length > 0
+    ? conversionLines.map(l => `<div style="color:#aaccee;padding:2px 0">${l}</div>`).join('')
+    : '<div style="color:#666">No conversions</div>';
+
+  const bonusText = planetType.bonus && Object.keys(planetType.bonus).length > 0
+    ? Object.entries(planetType.bonus).map(([k, v]) => `${k}: ×${v}`).join(', ')
+    : 'None';
+
   const panel = document.createElement('div');
   panel.className = 'overlay-panel';
   panel.innerHTML = `
-    <h2>💫 Geological Prestige</h2>
-    <div style="max-width:380px;text-align:center;line-height:1.8">
-      <p style="color:#ff8866;margin-bottom:12px">${trigger.reason}</p>
-      <p>Your planet's story is written in stone.</p>
-      <div style="margin:16px 0;padding:12px;background:#1a1a2a;border:1px solid #2a2a3a">
-        <div style="color:#88aacc">Geological Memory Earned</div>
-        <div style="font-size:24px;color:#ffcc44;margin:8px 0">+${memory}</div>
-        <div style="color:#6688aa;font-size:11px">
-          Total: ${(state.geologicalMemory || 0) + memory}
+    <h2>${isCatastrophic ? '💥' : '💫'} Geological Prestige</h2>
+    <div style="max-width:420px;text-align:center;line-height:1.6">
+      <p style="color:${isCatastrophic ? '#ff8866' : '#88cc88'};margin-bottom:8px;font-size:14px">
+        ${trigger.reason}
+      </p>
+
+      <div style="margin:12px 0;padding:12px;background:#1a2a3a;border:1px solid #2a4a5a">
+        <div style="color:#88aacc;font-size:12px">Planet Classification</div>
+        <div style="font-size:18px;color:#ffcc44;margin:6px 0">${planetType.name}</div>
+        <div style="font-size:11px;color:#8888aa">${planetType.description}</div>
+        <div style="font-size:10px;color:#6688aa;margin-top:4px">Bonus: ${bonusText}</div>
+      </div>
+
+      <div style="display:flex;gap:12px;margin:12px 0">
+        <div style="flex:1;padding:10px;background:#1a1a2a;border:1px solid #2a2a3a">
+          <div style="color:#88aacc;font-size:11px">Memory Earned</div>
+          <div style="font-size:20px;color:#ffcc44;margin:4px 0">+${memory}</div>
+          <div style="color:#6688aa;font-size:10px">Total: ${totalMemory}</div>
+        </div>
+        <div style="flex:1;padding:10px;background:#1a1a2a;border:1px solid #2a2a3a">
+          <div style="color:#88aacc;font-size:11px">CE Bonus</div>
+          <div style="font-size:20px;color:#88ff88;margin:4px 0">+${ceBonus.toFixed(1)}/s</div>
+          <div style="color:#6688aa;font-size:10px">From memory</div>
         </div>
       </div>
-      <p style="font-size:11px;color:#8888aa">
-        Memory increases Core Energy regeneration.
-        <br>CE Bonus: +${((state.geologicalMemory || 0) + memory) * PRESTIGE.ceRegenBonusPerMemory} CE/s
-      </p>
+
+      <div style="margin:12px 0;padding:10px;background:#1a1a2a;border:1px solid #2a2a3a;text-align:left">
+        <div style="color:#88aacc;font-size:11px;margin-bottom:6px;text-align:center">State Conversion</div>
+        ${conversionHtml}
+      </div>
+
+      <div style="margin-top:4px;font-size:10px;color:#6666aa">
+        Epoch ${state.epoch} → Epoch ${state.epoch + 1}
+      </div>
     </div>
-    <button class="btn-pixel" style="margin-top:16px">Begin New Epoch</button>
+    <button class="btn-pixel" style="margin-top:16px">Begin Epoch ${state.epoch + 1}</button>
   `;
 
   panel.querySelector('.btn-pixel').addEventListener('click', () => {
-    applyPrestige(state);
+    applyPrestige(state, trigger.reason);
     panel.remove();
     if (onContinue) onContinue(state);
   });
 
   container.appendChild(panel);
+}
+
+function showManualPrestigeButton(container, state) {
+  const trigger = checkPrestigeTrigger(state);
+  if (!trigger.available) return null;
+
+  const btn = document.createElement('button');
+  btn.className = 'btn-pixel';
+  btn.style.cssText = 'font-size:10px;padding:3px 8px;';
+  btn.textContent = trigger.type === 'achievement'
+    ? '🌟 Prestige (Habitability)'
+    : '🔄 Prestige (Manual)';
+  btn.addEventListener('click', () => {
+    showPrestigeScreen(container, state, (newState) => {
+      const paramPanel = document.querySelector('#param-panel');
+      if (paramPanel) paramPanel.remove();
+      const actionPanel = document.querySelector('#action-panel');
+      if (actionPanel) actionPanel.remove();
+      const subPanel = document.querySelector('#subsystem-panel');
+      if (subPanel) subPanel.remove();
+      initUI(newState);
+    });
+  });
+
+  return btn;
 }
 
 // --- js/systems/simplification.js ---

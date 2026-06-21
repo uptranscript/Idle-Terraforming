@@ -12,6 +12,7 @@ const files = [
   'js/rendering/cross-section.js',
   'js/rendering/ui.js',
   'js/systems/offline.js',
+  'js/systems/branching.js',
   'js/systems/prestige.js',
   'js/systems/simplification.js',
   'js/main.js',

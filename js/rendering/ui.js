@@ -8,6 +8,7 @@ import {
   stabilizeSubsystem, getHealthState,
   isParameterLocked, getLockedResources, getClosedPlanetPaths,
 } from '../systems/simplification.js';
+import { checkPrestigeTrigger, showManualPrestigeButton } from '../systems/prestige.js';
 
 let overlay = null;
 let parameterBars = {};
@@ -120,6 +121,10 @@ function buildActionPanel(state) {
   volcanoBtn.addEventListener('click', () => triggerVolcanism(state));
   actionButtons.volcano = volcanoBtn;
   panel.appendChild(volcanoBtn);
+
+  const prestigeSlot = document.createElement('div');
+  prestigeSlot.id = 'prestige-slot';
+  panel.appendChild(prestigeSlot);
 
   overlay.appendChild(panel);
 }
@@ -357,6 +362,20 @@ export function renderUI(state) {
   }
 
   updateSubsystemPanel(state);
+  updatePrestigeButton(state);
+}
+
+function updatePrestigeButton(state) {
+  const slot = document.getElementById('prestige-slot');
+  if (!slot) return;
+
+  const trigger = checkPrestigeTrigger(state);
+  if (trigger.available && !slot.hasChildNodes()) {
+    const btn = showManualPrestigeButton(document.getElementById('game-container'), state);
+    if (btn) slot.appendChild(btn);
+  } else if (!trigger.available && slot.hasChildNodes()) {
+    slot.innerHTML = '';
+  }
 }
 
 function updateSubsystemPanel(state) {
