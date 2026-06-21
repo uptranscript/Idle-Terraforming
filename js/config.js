@@ -27,20 +27,20 @@ export const PARAMETERS = {
   coreEnergy: {
     name: 'Core Energy',
     unit: 'TJ',
-    min: 0, max: 10000, initial: 1000,
+    min: 0, max: 10000, initial: 500,
     layer: 1, category: 'base',
-    regenRate: 5,
+    regenRate: 25,
   },
   co2: {
     name: 'CO₂',
     unit: 'Gt',
-    min: 0, max: 5000, initial: 300,
+    min: 0, max: 5000, initial: 100,
     layer: 1, category: 'base',
   },
   n2: {
     name: 'N₂',
     unit: 'Gt',
-    min: 0, max: 10000, initial: 3000,
+    min: 0, max: 5000, initial: 200,
     layer: 1, category: 'base',
   },
   magneticField: {
@@ -133,7 +133,7 @@ export const GREENHOUSE = {
 };
 
 export const THERMAL = {
-  timeConstantSeconds: 7200,
+  timeConstantSeconds: 600,
 };
 
 export const GAS_ESCAPE = {
@@ -142,10 +142,22 @@ export const GAS_ESCAPE = {
 };
 
 export const VOLCANISM = {
-  ceCost: 50,
-  co2Production: 20,
-  n2Production: 5,
-  h2oProduction: 3,
+  ceCost: 15,
+  co2Production: 60,
+  n2Production: 20,
+  h2oProduction: 10,
+};
+
+export const GAS_VENT = {
+  ceCost: 5,
+  co2Production: 15,
+  cooldownMs: 0,
+};
+
+export const MAGNETIC_PULSE = {
+  ceCost: 30,
+  fieldBoost: 8,
+  duration: 60,
 };
 
 export const PRESTIGE = {

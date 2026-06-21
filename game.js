@@ -33,20 +33,20 @@ const PARAMETERS = {
   coreEnergy: {
     name: 'Core Energy',
     unit: 'TJ',
-    min: 0, max: 10000, initial: 1000,
+    min: 0, max: 10000, initial: 500,
     layer: 1, category: 'base',
-    regenRate: 5,
+    regenRate: 25,
   },
   co2: {
     name: 'CO₂',
     unit: 'Gt',
-    min: 0, max: 5000, initial: 300,
+    min: 0, max: 5000, initial: 100,
     layer: 1, category: 'base',
   },
   n2: {
     name: 'N₂',
     unit: 'Gt',
-    min: 0, max: 10000, initial: 3000,
+    min: 0, max: 5000, initial: 200,
     layer: 1, category: 'base',
   },
   magneticField: {
@@ -139,7 +139,7 @@ const GREENHOUSE = {
 };
 
 const THERMAL = {
-  timeConstantSeconds: 7200,
+  timeConstantSeconds: 600,
 };
 
 const GAS_ESCAPE = {
@@ -148,10 +148,22 @@ const GAS_ESCAPE = {
 };
 
 const VOLCANISM = {
-  ceCost: 50,
-  co2Production: 20,
-  n2Production: 5,
-  h2oProduction: 3,
+  ceCost: 15,
+  co2Production: 60,
+  n2Production: 20,
+  h2oProduction: 10,
+};
+
+const GAS_VENT = {
+  ceCost: 5,
+  co2Production: 15,
+  cooldownMs: 0,
+};
+
+const MAGNETIC_PULSE = {
+  ceCost: 30,
+  fieldBoost: 8,
+  duration: 60,
 };
 
 const PRESTIGE = {
@@ -449,9 +461,10 @@ function applyGasEscape(state, dt) {
 }
 
 function applyCoreEnergyRegen(state, dt) {
-  const def = { regenRate: 5, ceDrainRate: 0 };
-  const regen = def.regenRate * dt;
-  const drain = (state.parameters.magneticField / 100) * 0.5 * dt;
+  const regenRate = PARAMETERS.coreEnergy.regenRate || 25;
+  const memoryBonus = (state.geologicalMemory || 0) * 0.1;
+  const regen = (regenRate + memoryBonus) * dt;
+  const drain = (state.parameters.magneticField / 100) * 1.0 * dt;
   state.parameters.coreEnergy += regen - drain;
 }
 
@@ -981,13 +994,41 @@ function buildActionPanel(state) {
     pointer-events: auto;
   `;
 
+  const ventBtn = document.createElement('button');
+  ventBtn.className = 'btn-pixel';
+  ventBtn.textContent = '💨 Gas Vent';
+  ventBtn.title = `${GAS_VENT.ceCost} CE → +${GAS_VENT.co2Production} CO₂`;
+  ventBtn.addEventListener('click', () => {
+    if (state.parameters.coreEnergy < GAS_VENT.ceCost) return;
+    state.parameters.coreEnergy -= GAS_VENT.ceCost;
+    const prev = state.parameters.co2;
+    state.parameters.co2 = clampParameter('co2', state.parameters.co2 + GAS_VENT.co2Production);
+    showFloatingText(`+${Math.floor(state.parameters.co2 - prev)} CO₂`, '#ffaa44');
+  });
+  actionButtons.vent = ventBtn;
+  panel.appendChild(ventBtn);
+
   const volcanoBtn = document.createElement('button');
   volcanoBtn.className = 'btn-pixel';
   volcanoBtn.textContent = '🌋 Eruption';
-  volcanoBtn.title = `Cost: ${VOLCANISM.ceCost} CE → +${VOLCANISM.co2Production} CO₂, +${VOLCANISM.n2Production} N₂, +${VOLCANISM.h2oProduction} H₂O`;
+  volcanoBtn.title = `${VOLCANISM.ceCost} CE → +${VOLCANISM.co2Production} CO₂, +${VOLCANISM.n2Production} N₂`;
   volcanoBtn.addEventListener('click', () => triggerVolcanism(state));
   actionButtons.volcano = volcanoBtn;
   panel.appendChild(volcanoBtn);
+
+  const magnetBtn = document.createElement('button');
+  magnetBtn.className = 'btn-pixel';
+  magnetBtn.textContent = '🧲 Magnetic Pulse';
+  magnetBtn.title = `${MAGNETIC_PULSE.ceCost} CE → +${MAGNETIC_PULSE.fieldBoost}% Magnetic Field`;
+  magnetBtn.addEventListener('click', () => {
+    if (state.parameters.coreEnergy < MAGNETIC_PULSE.ceCost) return;
+    state.parameters.coreEnergy -= MAGNETIC_PULSE.ceCost;
+    const prev = state.parameters.magneticField;
+    state.parameters.magneticField = clampParameter('magneticField', state.parameters.magneticField + MAGNETIC_PULSE.fieldBoost);
+    showFloatingText(`+${Math.floor(state.parameters.magneticField - prev)}% Field`, '#4488ff');
+  });
+  actionButtons.magnet = magnetBtn;
+  panel.appendChild(magnetBtn);
 
   const prestigeSlot = document.createElement('div');
   prestigeSlot.id = 'prestige-slot';
@@ -1201,6 +1242,28 @@ function triggerVolcanism(state) {
   if (state.epoch >= 2 && state.parameters.h2o !== undefined) {
     state.parameters.h2o = clampParameter('h2o', state.parameters.h2o + VOLCANISM.h2oProduction);
   }
+
+  showFloatingText(`+${VOLCANISM.co2Production} CO₂  +${VOLCANISM.n2Production} N₂`, '#ff8844');
+}
+
+function showFloatingText(text, color) {
+  if (!overlay) return;
+  const el = document.createElement('div');
+  el.textContent = text;
+  el.style.cssText = `
+    position: absolute;
+    left: 120px; bottom: 80px;
+    color: ${color};
+    font-family: monospace;
+    font-size: 16px;
+    font-weight: bold;
+    pointer-events: none;
+    text-shadow: 0 0 4px rgba(0,0,0,0.8);
+    animation: floatUp 1.2s ease-out forwards;
+    z-index: 60;
+  `;
+  overlay.appendChild(el);
+  setTimeout(() => el.remove(), 1200);
 }
 
 function renderUI(state) {
@@ -1226,6 +1289,12 @@ function renderUI(state) {
 
   if (actionButtons.volcano) {
     actionButtons.volcano.disabled = state.parameters.coreEnergy < VOLCANISM.ceCost;
+  }
+  if (actionButtons.vent) {
+    actionButtons.vent.disabled = state.parameters.coreEnergy < GAS_VENT.ceCost;
+  }
+  if (actionButtons.magnet) {
+    actionButtons.magnet.disabled = state.parameters.coreEnergy < MAGNETIC_PULSE.ceCost;
   }
 
   updateSubsystemPanel(state);
@@ -2052,18 +2121,22 @@ const TUTORIAL_STEPS = [
   },
   {
     title: '大気を操る',
-    body: `Core Energy（核エネルギー）を消費して
-🌋 噴火を起こし、CO₂やN₂を大気に放出しましょう。
+    body: `Core Energyを消費して3つのアクションを使えます。
+
+💨 Gas Vent — 安い。少量のCO₂を放出
+🌋 Eruption — CO₂とN₂を大量に放出
+🧲 Magnetic Pulse — 磁場を強化して大気散逸を防ぐ
 
 大気は通貨であり、惑星の状態そのものです。`,
-    hint: '左下の 🌋 Eruption ボタンを試してみてください',
+    hint: '左下のボタンを連打してみてください！',
   },
   {
     title: 'バランスを保つ',
     body: `CO₂が増えると温室効果で気温が上昇します。
 磁場が弱まると大気が宇宙に散逸します。
 
-パラメータ間の連鎖反応に注意しましょう。`,
+Core Energyは自動回復するので、
+どんどんアクションを使いましょう！`,
     hint: '右側のパラメータバーで各数値を監視できます',
   },
   {

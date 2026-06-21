@@ -1,4 +1,4 @@
-import { PARAMETERS, PARAMETER_LAYERS, VOLCANISM } from '../config.js';
+import { PARAMETERS, PARAMETER_LAYERS, VOLCANISM, GAS_VENT, MAGNETIC_PULSE } from '../config.js';
 import { getActiveParameters, clampParameter } from '../simulation/parameters.js';
 import { checkProximity } from '../simulation/tipping-points.js';
 import { getCanvasRect, screenToCanvas } from './canvas.js';
@@ -114,13 +114,41 @@ function buildActionPanel(state) {
     pointer-events: auto;
   `;
 
+  const ventBtn = document.createElement('button');
+  ventBtn.className = 'btn-pixel';
+  ventBtn.textContent = '💨 Gas Vent';
+  ventBtn.title = `${GAS_VENT.ceCost} CE → +${GAS_VENT.co2Production} CO₂`;
+  ventBtn.addEventListener('click', () => {
+    if (state.parameters.coreEnergy < GAS_VENT.ceCost) return;
+    state.parameters.coreEnergy -= GAS_VENT.ceCost;
+    const prev = state.parameters.co2;
+    state.parameters.co2 = clampParameter('co2', state.parameters.co2 + GAS_VENT.co2Production);
+    showFloatingText(`+${Math.floor(state.parameters.co2 - prev)} CO₂`, '#ffaa44');
+  });
+  actionButtons.vent = ventBtn;
+  panel.appendChild(ventBtn);
+
   const volcanoBtn = document.createElement('button');
   volcanoBtn.className = 'btn-pixel';
   volcanoBtn.textContent = '🌋 Eruption';
-  volcanoBtn.title = `Cost: ${VOLCANISM.ceCost} CE → +${VOLCANISM.co2Production} CO₂, +${VOLCANISM.n2Production} N₂, +${VOLCANISM.h2oProduction} H₂O`;
+  volcanoBtn.title = `${VOLCANISM.ceCost} CE → +${VOLCANISM.co2Production} CO₂, +${VOLCANISM.n2Production} N₂`;
   volcanoBtn.addEventListener('click', () => triggerVolcanism(state));
   actionButtons.volcano = volcanoBtn;
   panel.appendChild(volcanoBtn);
+
+  const magnetBtn = document.createElement('button');
+  magnetBtn.className = 'btn-pixel';
+  magnetBtn.textContent = '🧲 Magnetic Pulse';
+  magnetBtn.title = `${MAGNETIC_PULSE.ceCost} CE → +${MAGNETIC_PULSE.fieldBoost}% Magnetic Field`;
+  magnetBtn.addEventListener('click', () => {
+    if (state.parameters.coreEnergy < MAGNETIC_PULSE.ceCost) return;
+    state.parameters.coreEnergy -= MAGNETIC_PULSE.ceCost;
+    const prev = state.parameters.magneticField;
+    state.parameters.magneticField = clampParameter('magneticField', state.parameters.magneticField + MAGNETIC_PULSE.fieldBoost);
+    showFloatingText(`+${Math.floor(state.parameters.magneticField - prev)}% Field`, '#4488ff');
+  });
+  actionButtons.magnet = magnetBtn;
+  panel.appendChild(magnetBtn);
 
   const prestigeSlot = document.createElement('div');
   prestigeSlot.id = 'prestige-slot';
@@ -334,6 +362,28 @@ function triggerVolcanism(state) {
   if (state.epoch >= 2 && state.parameters.h2o !== undefined) {
     state.parameters.h2o = clampParameter('h2o', state.parameters.h2o + VOLCANISM.h2oProduction);
   }
+
+  showFloatingText(`+${VOLCANISM.co2Production} CO₂  +${VOLCANISM.n2Production} N₂`, '#ff8844');
+}
+
+function showFloatingText(text, color) {
+  if (!overlay) return;
+  const el = document.createElement('div');
+  el.textContent = text;
+  el.style.cssText = `
+    position: absolute;
+    left: 120px; bottom: 80px;
+    color: ${color};
+    font-family: monospace;
+    font-size: 16px;
+    font-weight: bold;
+    pointer-events: none;
+    text-shadow: 0 0 4px rgba(0,0,0,0.8);
+    animation: floatUp 1.2s ease-out forwards;
+    z-index: 60;
+  `;
+  overlay.appendChild(el);
+  setTimeout(() => el.remove(), 1200);
 }
 
 export function renderUI(state) {
@@ -359,6 +409,12 @@ export function renderUI(state) {
 
   if (actionButtons.volcano) {
     actionButtons.volcano.disabled = state.parameters.coreEnergy < VOLCANISM.ceCost;
+  }
+  if (actionButtons.vent) {
+    actionButtons.vent.disabled = state.parameters.coreEnergy < GAS_VENT.ceCost;
+  }
+  if (actionButtons.magnet) {
+    actionButtons.magnet.disabled = state.parameters.coreEnergy < MAGNETIC_PULSE.ceCost;
   }
 
   updateSubsystemPanel(state);

@@ -123,3 +123,13 @@ html, body {
   margin-bottom: 16px;
   color: #e8e8f0;
 }
+
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-60px); }
+}
+
+.btn-pixel:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

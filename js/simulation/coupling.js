@@ -1,4 +1,4 @@
-import { GREENHOUSE, THERMAL, GAS_ESCAPE } from '../config.js';
+import { GREENHOUSE, THERMAL, GAS_ESCAPE, PARAMETERS } from '../config.js';
 
 export function computeEquilibriumTemp(state) {
   const co2Ratio = Math.max(state.parameters.co2, 1) / GREENHOUSE.co2Baseline;
@@ -43,8 +43,9 @@ export function applyGasEscape(state, dt) {
 }
 
 export function applyCoreEnergyRegen(state, dt) {
-  const def = { regenRate: 5, ceDrainRate: 0 };
-  const regen = def.regenRate * dt;
-  const drain = (state.parameters.magneticField / 100) * 0.5 * dt;
+  const regenRate = PARAMETERS.coreEnergy.regenRate || 25;
+  const memoryBonus = (state.geologicalMemory || 0) * 0.1;
+  const regen = (regenRate + memoryBonus) * dt;
+  const drain = (state.parameters.magneticField / 100) * 1.0 * dt;
   state.parameters.coreEnergy += regen - drain;
 }
