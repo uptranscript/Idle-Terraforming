@@ -1,5 +1,9 @@
 import { TIMING } from './config.js';
 import { initCanvas, clearCanvas } from './rendering/canvas.js';
+import { initPlaceholderSprites } from './rendering/sprites.js';
+import { saveGame, loadGame, applySaveToState, showSaveError } from './persistence/save.js';
+import { checkCrossings, applyTippingPointEffects } from './simulation/tipping-points.js';
+import { registerPostStepHook } from './simulation/engine.js';
 
 const gameState = {
   epoch: 1,
@@ -80,40 +84,52 @@ export function registerSystems(systems) {
   if (systems.handleOffline) handleOffline = systems.handleOffline;
 }
 
+let autoSaveTimer = 0;
+
+function tippingPointHook(state, _dt, prevValues) {
+  const crossings = checkCrossings(prevValues, state);
+  if (crossings.length > 0) {
+    applyTippingPointEffects(state, crossings);
+  }
+}
+
 async function init() {
   initCanvas();
+  initPlaceholderSprites();
 
-  try {
-    const engine = await import('./simulation/engine.js');
-    const params = await import('./simulation/parameters.js');
+  const engine = await import('./simulation/engine.js');
+  const params = await import('./simulation/parameters.js');
 
-    params.initializeParameters(gameState);
+  params.initializeParameters(gameState);
+  registerPostStepHook(tippingPointHook);
 
-    registerSystems({
-      stepSimulation: engine.stepSimulation,
-    });
-  } catch (e) {
-    console.warn('Simulation modules not yet available:', e.message);
+  registerSystems({
+    stepSimulation: engine.stepSimulation,
+  });
+
+  const result = loadGame();
+  if (result) {
+    if (result.error) {
+      showSaveError(document.getElementById('game-container'), result.error, result.message);
+    } else if (result.save) {
+      applySaveToState(gameState, result.save);
+    }
   }
 
-  try {
-    const crossSection = await import('./rendering/cross-section.js');
-    registerSystems({
-      renderCrossSection: crossSection.renderCrossSection,
-    });
-  } catch (e) {
-    console.warn('Cross-section renderer not yet available:', e.message);
-  }
+  const crossSection = await import('./rendering/cross-section.js');
+  registerSystems({
+    renderCrossSection: crossSection.renderCrossSection,
+  });
 
-  try {
-    const ui = await import('./rendering/ui.js');
-    ui.initUI(gameState);
-    registerSystems({
-      renderUI: ui.renderUI,
-    });
-  } catch (e) {
-    console.warn('UI module not yet available:', e.message);
-  }
+  const ui = await import('./rendering/ui.js');
+  ui.initUI(gameState);
+  registerSystems({
+    renderUI: ui.renderUI,
+  });
+
+  autoSaveTimer = setInterval(() => {
+    saveGame(gameState);
+  }, TIMING.autoSaveIntervalMs);
 
   running = true;
   lastTimestamp = 0;
