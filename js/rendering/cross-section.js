@@ -1,4 +1,5 @@
 import { CANVAS, PARAMETERS } from '../config.js';
+import { getCtx } from './canvas.js';
 import { getSprite } from './sprites.js';
 
 const LAYERS = [
@@ -78,7 +79,7 @@ function getLayerColor(layer, state) {
 }
 
 export function renderCrossSection(state) {
-  const { ctx } = getDrawContext();
+  const ctx = getCtx();
   if (!ctx) return;
 
   const bounds = computeLayerBounds(state);
@@ -160,16 +161,4 @@ export function hitTestLayer(canvasX, canvasY) {
 
 export function getLayerBounds() {
   return layerBounds;
-}
-
-let drawCtx = null;
-
-function getDrawContext() {
-  if (!drawCtx) {
-    const canvas = document.getElementById('game-canvas');
-    if (canvas) {
-      drawCtx = { ctx: canvas.getContext('2d'), canvas };
-    }
-  }
-  return drawCtx || { ctx: null };
 }

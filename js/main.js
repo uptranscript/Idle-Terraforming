@@ -3,7 +3,10 @@ import { initCanvas, clearCanvas } from './rendering/canvas.js';
 import { initPlaceholderSprites } from './rendering/sprites.js';
 import { saveGame, loadGame, applySaveToState, showSaveError } from './persistence/save.js';
 import { checkCrossings, applyTippingPointEffects } from './simulation/tipping-points.js';
-import { registerPostStepHook } from './simulation/engine.js';
+import { stepSimulation, registerPostStepHook } from './simulation/engine.js';
+import { initializeParameters } from './simulation/parameters.js';
+import { renderCrossSection } from './rendering/cross-section.js';
+import { initUI, renderUI } from './rendering/ui.js';
 import { handleOfflineReturn } from './systems/offline.js';
 import { checkPrestigeTrigger, showPrestigeScreen } from './systems/prestige.js';
 
@@ -22,20 +25,7 @@ const gameState = {
 let lastTimestamp = 0;
 let accumulator = 0;
 let running = false;
-
-let stepSimulation = null;
-let renderCrossSection = null;
-let renderUI = null;
-let checkTippingPoints = null;
-let handleOffline = null;
-
-export function getState() {
-  return gameState;
-}
-
-export function setState(newState) {
-  Object.assign(gameState, newState);
-}
+let autoSaveTimer = 0;
 
 function gameLoop(timestamp) {
   if (!running) return;
@@ -51,42 +41,21 @@ function gameLoop(timestamp) {
   accumulator += delta;
 
   if (accumulator > TIMING.panicThresholdMs) {
-    if (handleOffline) {
-      handleOffline(gameState, accumulator / 1000);
-    }
+    handleOfflineReturn(gameState, accumulator / 1000);
     accumulator = 0;
   } else {
     while (accumulator >= TIMING.tickMs) {
-      if (stepSimulation) {
-        stepSimulation(gameState, TIMING.tickMs / 1000);
-      }
+      stepSimulation(gameState, TIMING.tickMs / 1000);
       accumulator -= TIMING.tickMs;
     }
   }
 
-  render(accumulator / TIMING.tickMs);
+  clearCanvas();
+  renderCrossSection(gameState);
+  renderUI(gameState);
+
   requestAnimationFrame(gameLoop);
 }
-
-function render(_interpolation) {
-  clearCanvas();
-  if (renderCrossSection) {
-    renderCrossSection(gameState);
-  }
-  if (renderUI) {
-    renderUI(gameState);
-  }
-}
-
-export function registerSystems(systems) {
-  if (systems.stepSimulation) stepSimulation = systems.stepSimulation;
-  if (systems.renderCrossSection) renderCrossSection = systems.renderCrossSection;
-  if (systems.renderUI) renderUI = systems.renderUI;
-  if (systems.checkTippingPoints) checkTippingPoints = systems.checkTippingPoints;
-  if (systems.handleOffline) handleOffline = systems.handleOffline;
-}
-
-let autoSaveTimer = 0;
 
 function tippingPointHook(state, _dt, prevValues) {
   const crossings = checkCrossings(prevValues, state);
@@ -98,11 +67,11 @@ function tippingPointHook(state, _dt, prevValues) {
       running = false;
       saveGame(state);
       showPrestigeScreen(document.getElementById('game-container'), state, (newState) => {
-        const ui = document.querySelector('#param-panel');
-        if (ui) ui.remove();
-        import('./rendering/ui.js').then(uiMod => {
-          uiMod.initUI(newState);
-        });
+        const paramPanel = document.querySelector('#param-panel');
+        if (paramPanel) paramPanel.remove();
+        const actionPanel = document.querySelector('#action-panel');
+        if (actionPanel) actionPanel.remove();
+        initUI(newState);
         saveGame(newState);
         running = true;
         lastTimestamp = 0;
@@ -112,20 +81,11 @@ function tippingPointHook(state, _dt, prevValues) {
   }
 }
 
-async function init() {
+function init() {
   initCanvas();
   initPlaceholderSprites();
-
-  const engine = await import('./simulation/engine.js');
-  const params = await import('./simulation/parameters.js');
-
-  params.initializeParameters(gameState);
+  initializeParameters(gameState);
   registerPostStepHook(tippingPointHook);
-
-  registerSystems({
-    stepSimulation: engine.stepSimulation,
-    handleOffline: handleOfflineReturn,
-  });
 
   const result = loadGame();
   if (result) {
@@ -136,16 +96,7 @@ async function init() {
     }
   }
 
-  const crossSection = await import('./rendering/cross-section.js');
-  registerSystems({
-    renderCrossSection: crossSection.renderCrossSection,
-  });
-
-  const ui = await import('./rendering/ui.js');
-  ui.initUI(gameState);
-  registerSystems({
-    renderUI: ui.renderUI,
-  });
+  initUI(gameState);
 
   autoSaveTimer = setInterval(() => {
     saveGame(gameState);
